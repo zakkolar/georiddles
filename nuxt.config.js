@@ -14,7 +14,15 @@ export default {
     meta: [
       { charset: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { hid: 'description', name: 'description', content: 'Generate math riddles that reveal the steps to program a robot to draw a shape or letter.' }
+      { hid: 'description', name: 'description', content: 'Generate math riddles that reveal the steps to program a robot to draw a shape or letter.' },
+      { hid: 'og:type', property: 'og:type', content: 'website' },
+      { hid: 'og:url', property: 'og:url', content: 'https://georiddles.techlit.tools' },
+      { hid: 'og:title', property: 'og:title', content: 'GeoRiddles' },
+      { hid: 'og:image', property: 'og:image', content: 'https://georiddles.techlit.tools/og-image.png' },
+      { hid: 'og:image:width', property: 'og:image:width', content: '1200' },
+      { hid: 'og:image:height', property: 'og:image:height', content: '600' },
+      { hid: 'twitter:card', name: 'twitter:card', content: 'summary_large_image' },
+      { hid: 'twitter:image', name: 'twitter:image', content: 'https://georiddles.techlit.tools/og-image.png' }
     ],
     link: [
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
