@@ -1,6 +1,6 @@
 import {Step, STEP_TYPES} from "~/models/Step";
-import {Renderer} from "../Renderer";
 import {Transformation} from "~/models/Transformation";
+import {StepClue} from "~/helpers/ClueFormat";
 
 export enum MOVE_DIRECTION {
   FORWARD = 'forward',
@@ -51,19 +51,20 @@ export abstract class MoveStep extends Step {
     return this._direction;
   }
 
-  transformText(transformation: Transformation): String {
-    return `<b>Move ${this.direction}</b> by ${transformation.transform(this.distance)}`;
+  transformClue(transformation: Transformation): StepClue {
+    return this.clueForDistance(transformation, this.distance);
   }
 
   /**
    * @param transformation The Transformation to apply to the (already-scaled) distance.
    * @param scale Multiplier applied to this Step's distance before the Transformation runs. Defaults to 1.
    */
-  generateText(transformation: Transformation | Transformation[], scale: number = 1): String {
-    const thisTransformation = Step.chooseTransformation(transformation);
-    return `<b>Move ${this.direction}</b> by ${thisTransformation.transform(this.distance * scale)}`;
+  generateClue(transformation: Transformation | Transformation[], scale: number = 1): StepClue {
+    return this.clueForDistance(Step.chooseTransformation(transformation), this.distance * scale);
   }
 
-
+  private clueForDistance(transformation: Transformation, distance: number): StepClue {
+    return {kind: 'move', direction: this.direction, value: distance, problem: transformation.generate(distance)};
+  }
 
 }

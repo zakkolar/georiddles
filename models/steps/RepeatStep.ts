@@ -1,6 +1,7 @@
 import {Step, STEP_TYPES} from "~/models/Step";
 import {Renderer} from "~/models/Renderer";
 import {Transformation} from "~/models/Transformation";
+import {StepClue} from "~/helpers/ClueFormat";
 
 export class RepeatStep extends Step {
 
@@ -25,19 +26,15 @@ export class RepeatStep extends Step {
     return this.steps.length + 1;
   }
 
-  generateText(transformation: Transformation | Transformation[], scale: number = 1): String {
-
-    let text =  `${this.transformText(Step.chooseTransformation(transformation))}<ol>`;
-    for(let step of this.steps){
-      text += `<li>${step.generateText(transformation, scale)}</li>`;
-    }
-    text+=`</ol>`;
-    return text;
+  generateClue(transformation: Transformation | Transformation[], scale: number = 1): StepClue {
+    return {
+      ...this.transformClue(Step.chooseTransformation(transformation)),
+      children: this.steps.map(step => step.generateClue(transformation, scale)),
+    };
   }
 
-  transformText(transformation: Transformation): String {
-    const stepsWord = this.steps.length > 1 ? 'steps' : 'step';
-    return `Repeat the following ${stepsWord} ${transformation.transform(this.times)} times:`;
+  transformClue(transformation: Transformation): StepClue {
+    return {kind: 'repeat', direction: '', value: this.times, problem: transformation.generate(this.times)};
   }
 
   render(renderer: Renderer): void {

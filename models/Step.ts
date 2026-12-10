@@ -1,5 +1,6 @@
 import {Renderer} from "./Renderer";
 import {Transformation} from "~/models/Transformation";
+import {clueToHtml, StepClue} from "~/helpers/ClueFormat";
 
 /**
  * List of defined step types
@@ -42,19 +43,26 @@ export abstract class Step {
   }
 
   /**
+   * Generates a structured clue for the Step, including a transformation that turns key numbers into math problems.
+   * @param transformation The Transformation to apply to the number(s) in Step. If a list is provided, one is chosen randomly each time.
+   * @param scale Multiplier applied to movement distances only (ignored by Steps that don't represent a distance). Defaults to 1, i.e. no change.
+   */
+  generateClue(transformation: Transformation | Transformation[], scale: number = 1): StepClue {
+    return this.transformClue(Step.chooseTransformation(transformation));
+  }
+
+  /**
    * Generates a string that describes the Step in words, including a transformation that turns key numbers into math problems.
    * @param transformation The Transformation to apply to the number(s) in Step. If a list is provided, one is chosen randomly each time the text is generated.
    * @param scale Multiplier applied to movement distances only (ignored by Steps that don't represent a distance). Defaults to 1, i.e. no change.
    * @return Description of the Step in words.
    */
   generateText(transformation: Transformation | Transformation[], scale: number = 1): String {
-   const thisTransformation = Step.chooseTransformation(transformation);
-    return this.transformText(thisTransformation);
+    return clueToHtml(this.generateClue(transformation, scale));
   }
 
-  abstract transformText(transformation: Transformation): String;
+  abstract transformClue(transformation: Transformation): StepClue;
 
   abstract render(renderer: Renderer): void;
 
 }
-

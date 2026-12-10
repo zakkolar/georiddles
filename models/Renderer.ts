@@ -1,4 +1,22 @@
-export class Renderer {
+/**
+ * The turtle-graphics operations Steps use to draw themselves.
+ * Angles are in degrees for rotateLeft/rotateRight and radians for rotateTo.
+ */
+export interface Renderer {
+  penUp(): void;
+  penDown(): void;
+  forward(distance: number): void;
+  backward(distance: number): void;
+  goTo(x: number, y: number): void;
+  rotateLeft(angle: number): void;
+  rotateRight(angle: number): void;
+  rotateTo(angle: number): void;
+}
+
+/**
+ * Draws Steps onto a canvas (the shape previews).
+ */
+export class CanvasRenderer implements Renderer {
     private readonly _canvas: HTMLCanvasElement;
     private readonly _ctx: CanvasRenderingContext2D;
 

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Top-down view of the Root robot, facing up (the light and sensors mark the front).
+       Traced from the shapes in the original worksheet slides; the marker hole is where the
+       cross meets, which is the centre of this image. Inner coordinates are thousands of EMU
+       (PowerPoint units) relative to that centre. -->
+  <g transform="translate(50 50) scale(0.048043)" stroke-linejoin="round">
+    <!-- Body -->
+    <polygon points="0,-874 757.2,-495.4 757.2,495.4 0,874 -757.2,495.4 -757.2,-495.4" fill="#eeeeee" stroke="#595959" stroke-width="125.2"/>
+
+    <!-- Cross -->
+    <g stroke="#595959" stroke-width="125.2">
+      <line x1="0" y1="-638.2" x2="0" y2="638.2"/>
+      <line x1="-638.2" y1="0" x2="638.2" y2="0"/>
+    </g>
+
+    <!-- Front sensors, each with a white window -->
+    <g fill="#595959" stroke="#595959" stroke-width="125.2">
+      <polygon points="-337.7,-341.4 -329.2,-480.9 -216.3,-532.6 -224.8,-393.2"/>
+      <polygon points="337.7,-341.4 329.2,-480.9 216.3,-532.6 224.8,-393.2"/>
+    </g>
+    <g fill="#ffffff">
+      <rect x="-293.3" y="-529.6" width="79.5" height="120.3" rx="39.8"/>
+      <rect x="213.8" y="-529.6" width="79.5" height="120.3" rx="39.8"/>
+    </g>
+
+    <!-- Front light -->
+    <rect x="-61.2" y="-721.5" width="122.4" height="185.1" rx="61.2"
+          fill="#ffe599" stroke="#595959" stroke-width="41.7"/>
+  </g>
+</svg>

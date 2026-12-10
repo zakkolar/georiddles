@@ -1,4 +1,4 @@
-import {Transformation} from "~/models/Transformation";
+import {MathProblem, Transformation} from "~/models/Transformation";
 import {addCommas} from "~/helpers/MathHelpers";
 import {ForLoopRandomStart} from "~/helpers/ForLoopRandomStart";
 
@@ -54,25 +54,18 @@ export class MultiplicationTransformation extends Transformation {
     return transformation;
   }
 
-  transform(number: number): string {
+  generate(number: number): MathProblem {
     const transformation = this.findTransformationFactors(number);
 
     if(transformation) {
-      const transformText = `${addCommas(transformation.smallFactor)} × ${addCommas(transformation.largeFactor)}`;
-
-      if(transformation.product === number){
-        return transformText;
-      }
-      else {
-        const numDigits = number.toString().length;
-        const digitLabel = numDigits > 1 ? `${numDigits} digits` : `digit`;
-
-        return `the <b>first ${digitLabel}</b> of ${transformText}`;
-      }
-
+      return {
+        expression: `${addCommas(transformation.smallFactor)} × ${addCommas(transformation.largeFactor)}`,
+        answer: transformation.product,
+        usedDigits: transformation.product === number ? null : {position: 'first', count: number.toString().length},
+      };
     }
 
-    return number.toString();
+    return {expression: null, answer: number, usedDigits: null};
   }
 
 }

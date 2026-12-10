@@ -1,4 +1,4 @@
-import {Transformation} from "~/models/Transformation";
+import {MathProblem, Transformation} from "~/models/Transformation";
 
 export class NoTransformation extends Transformation {
 
@@ -6,8 +6,8 @@ export class NoTransformation extends Transformation {
     super();
   }
 
-  transform(number: number): string {
-    return `${number}`;
+  generate(number: number): MathProblem {
+    return {expression: null, answer: number, usedDigits: null};
   }
 
 }

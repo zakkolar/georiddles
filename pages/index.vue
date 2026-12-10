@@ -1,12 +1,6 @@
 <template>
   <div class="page">
-    <header class="hero">
-      <div class="hero__brand">
-        <GeoMark />
-        <h1 class="hero__title">GeoRiddles</h1>
-      </div>
-      <p class="hero__eyebrow">Geometry riddle generator</p>
-    </header>
+    <SiteHero />
 
     <details class="teacher-info">
       <summary>Teacher instructions</summary>
@@ -77,7 +71,7 @@
                 <span class="canvas-frame__tick canvas-frame__tick--tl" aria-hidden="true"></span>
                 <span class="canvas-frame__tick canvas-frame__tick--tr" aria-hidden="true"></span>
                 <span class="canvas-frame__tick canvas-frame__tick--br" aria-hidden="true"></span>
-                <canvas id="preview" width="200" height="200"></canvas>
+                <canvas ref="preview" class="preview-canvas" width="200" height="200"></canvas>
               </div>
             </div>
           </div>
@@ -140,7 +134,7 @@
           <ol v-if="currentSteps.length" class="clue-list">
             <li v-for="(step, index) of currentSteps" :key="index" v-html="step"></li>
           </ol>
-          <p v-else class="clue-empty">
+          <p v-else class="empty-state">
             <span class="live-dot" aria-hidden="true"></span>
             <span>Pick a shape to see its clues.</span>
           </p>
@@ -154,12 +148,13 @@
 // @ts-nocheck
 import Vue from 'vue'
 import {SHAPES} from "~/models/Shapes";
-import {Renderer} from "~/models/Renderer";
-import {NO_TRANSFORMATION, TRANSFORMATIONS} from "~/models/Transformations";
+import {CanvasRenderer} from "~/models/Renderer";
+import {createPreviewRenderer, renderPreview} from "~/helpers/Preview";
+import {NO_TRANSFORMATION, TRANSFORMATIONS, resolveTransformations} from "~/models/Transformations";
 
 export default Vue.extend({
   data() : {
-    renderer: Renderer | null,
+    renderer: CanvasRenderer | null,
     shapes: typeof SHAPES,
     transformations: typeof TRANSFORMATIONS,
     chosenTransformationKeys: String[],
@@ -214,31 +209,13 @@ export default Vue.extend({
     }
   },
   mounted() {
-    const c = document.getElementById('preview');
-    const dpr = window.devicePixelRatio || 1;
-    // @ts-ignore
-    c.width = 200 * dpr;
-    // @ts-ignore
-    c.height = 200 * dpr;
-    // @ts-ignore
-    this.renderer = new Renderer(c, {scale: 5 * dpr});
-    this.resetCanvas();
-
+    this.renderer = createPreviewRenderer(this.$refs.preview);
+    this.renderPreview();
   },
 
   computed: {
     currentTransformations(){
-      if(this.chosenTransformationKeys.length === 0){
-        return [NO_TRANSFORMATION];
-      }
-      else{
-        // @ts-ignore
-        return this.transformations
-          // @ts-ignore
-          .filter(item => this.chosenTransformationKeys.indexOf(item.label) > -1)
-          // @ts-ignore
-          .map(item => item.transformation);
-      }
+      return resolveTransformations(this.chosenTransformationKeys);
     },
 
     currentShape(){
@@ -291,20 +268,8 @@ export default Vue.extend({
         this.currentSteps = [];
       }
     },
-    resetCanvas(){
-      // @ts-ignore
-      this.renderer.penUp();
-      // @ts-ignore
-      this.renderer.clear();
-    },
     renderPreview(){
-      this.resetCanvas();
-      if(this.currentShape){
-        this.renderer.goTo(this.currentShape.startX, this.currentShape.startY);
-        this.renderer.rotateTo(0);
-        this.renderer.rotateLeft(this.currentShape.startAngle);
-        this.currentShape.render(this.renderer);
-      }
+      renderPreview(this.renderer, this.currentShape);
     },
     async copyClues(){
       if(!this.currentSteps.length){
@@ -371,123 +336,11 @@ export default Vue.extend({
 </script>
 
 <style scoped>
-.page {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 2.75rem 1.5rem 4.5rem;
-}
-
-.hero {
-  margin-bottom: 1.5rem;
-  --geo-mark-size: clamp(1.8rem, 4.5vw, 3rem);
-  --hero-indent: calc(var(--geo-mark-size) * 0.88 + 0.4rem);
-}
-
-.hero__brand {
-  display: flex;
-  align-items: baseline;
-  gap: 0.4rem;
-}
-
-.hero__eyebrow {
-  font-family: var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font-size: 0.72rem;
-  opacity: 0.65;
-  margin-top: 0.3rem;
-  margin-bottom: 1rem;
-  margin-left: calc(var(--hero-indent) + 0.5rem);
-}
-
-.hero__title {
-  font-family: var(--font-display);
-  font-size: clamp(2.4rem, 6vw, 4rem);
-  line-height: 0.92;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
-}
-
-.teacher-info {
-  max-width: 70ch;
-  margin-bottom: 2rem;
-}
-
-.teacher-info summary {
-  cursor: pointer;
-  font-family: var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 0.78rem;
-  color: var(--blue);
-}
-
-.teacher-info summary:hover {
-  color: var(--red);
-}
-
-.teacher-info[open] summary {
-  margin-bottom: 0.75rem;
-}
-
-.teacher-info p {
-  font-size: 1rem;
-  line-height: 1.6;
-  opacity: 0.85;
-}
-
-.teacher-info p + ol {
-  margin-top: 0.85rem;
-}
-
-.teacher-info ol {
-  list-style: none;
-  counter-reset: instr;
-  padding-left: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.teacher-info ol li {
-  counter-increment: instr;
-  position: relative;
-  padding-left: 1.8rem;
-  font-size: 0.95rem;
-  line-height: 1.55;
-}
-
-.teacher-info ol li::before {
-  content: counter(instr) '.';
-  position: absolute;
-  left: 0;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  color: var(--blue);
-}
-
-.teacher-info ol li strong {
-  display: block;
-  opacity: 0.95;
-}
-
-.teacher-info ol li .step-detail {
-  display: block;
-  font-size: 0.85rem;
-  opacity: 0.7;
-  margin-top: 0.15rem;
-}
-
 .builder {
   border: var(--rule) solid var(--ink);
   background: var(--panel);
   display: grid;
   grid-template-columns: 1fr;
-}
-
-.panel {
-  border-top: var(--rule) solid var(--ink);
-  min-width: 0;
 }
 
 .builder > .panel:first-child {
@@ -524,15 +377,6 @@ export default Vue.extend({
   }
 }
 
-.panel__head {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 3.35rem;
-  padding: 0.5rem 1.1rem;
-  border-bottom: var(--rule-thin) solid var(--ink);
-}
-
 .panel--shape .panel__head {
   background: var(--blue);
   color: #fff;
@@ -548,79 +392,11 @@ export default Vue.extend({
   color: #fff;
 }
 
-.panel__title {
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  font-size: 1.05rem;
-  letter-spacing: 0.02em;
-  flex: 0 0 auto;
-}
-
-.panel__glyph {
-  width: 18px;
-  height: 18px;
-  opacity: 0.9;
-  flex-shrink: 0;
-}
-
-.panel__body {
-  padding: 1.25rem 1.1rem 1.6rem;
-}
-
 .panel--clues .panel__body {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-
-/* ---------- Shape select ---------- */
-
-.select-shell {
-  position: relative;
-}
-
-.select {
-  width: 100%;
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  font-family: var(--font-body);
-  font-size: 1rem;
-  font-weight: 500;
-  padding: 0.65rem 2.2rem 0.65rem 0.8rem;
-  border: var(--rule-thin) solid var(--ink);
-  background: var(--panel);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.field-shell + .field-shell {
-  margin-top: 0.85rem;
-}
-
-.field-label {
-  display: block;
-  font-family: var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 0.72rem;
-  opacity: 0.7;
-  margin-bottom: 0.35rem;
-}
-
-.select-shell::after {
-  content: '';
-  position: absolute;
-  right: 0.95rem;
-  top: 50%;
-  width: 0;
-  height: 0;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-top: 7px solid var(--ink);
-  transform: translateY(-35%);
-  pointer-events: none;
 }
 
 .sources {
@@ -668,153 +444,6 @@ export default Vue.extend({
 
 .sources__links a {
   font-size: 0.85rem;
-}
-
-/* ---------- Math checkboxes ---------- */
-
-.checkbox-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.check {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  cursor: pointer;
-  font-size: 0.92rem;
-}
-
-.check__input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-}
-
-.check__box {
-  width: 20px;
-  height: 20px;
-  border: var(--rule-thin) solid var(--ink);
-  background: var(--panel);
-  flex-shrink: 0;
-  position: relative;
-}
-
-.check__input:checked + .check__box {
-  background: var(--ink);
-}
-
-.check__input:checked + .check__box::after {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: 1px;
-  width: 6px;
-  height: 11px;
-  border: solid var(--yellow);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-
-.check__input:focus-visible + .check__box {
-  outline: 3px solid var(--red);
-  outline-offset: 2px;
-}
-
-/* ---------- Units radio buttons ---------- */
-
-.radio-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.radio {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  cursor: pointer;
-  font-size: 0.92rem;
-}
-
-.radio__input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-}
-
-.radio__dot {
-  width: 20px;
-  height: 20px;
-  border: var(--rule-thin) solid var(--ink);
-  border-radius: 50%;
-  background: var(--panel);
-  flex-shrink: 0;
-  position: relative;
-}
-
-.radio__input:checked + .radio__dot::after {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 4px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-
-.radio__input:focus-visible + .radio__dot {
-  outline: 3px solid var(--red);
-  outline-offset: 2px;
-}
-
-/* ---------- Shape thumbnail ---------- */
-
-.canvas-frame {
-  position: relative;
-  padding: 8px;
-  border: var(--rule) solid var(--ink);
-  background: #fff;
-  max-width: 140px;
-}
-
-
-.canvas-frame__tick {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-}
-
-.canvas-frame__tick--tl {
-  top: -2.5px;
-  left: -2.5px;
-  border-top: 3px solid var(--blue);
-  border-left: 3px solid var(--blue);
-}
-
-.canvas-frame__tick--tr {
-  top: -2.5px;
-  right: -2.5px;
-  border-top: 3px solid var(--yellow);
-  border-right: 3px solid var(--yellow);
-}
-
-.canvas-frame__tick--br {
-  bottom: -2.5px;
-  right: -2.5px;
-  border-bottom: 3px solid var(--red);
-  border-right: 3px solid var(--red);
-}
-
-#preview {
-  display: block;
-  background: transparent;
-  width: 100%;
-  height: auto;
 }
 
 /* ---------- Clues ---------- */
@@ -878,32 +507,6 @@ export default Vue.extend({
   min-height: 0;
   overflow-y: auto;
   padding-right: 0.35rem;
-}
-
-.clue-empty {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  text-align: center;
-  opacity: 0.75;
-}
-
-.live-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--red);
-  flex-shrink: 0;
-  animation: pulse 1.7s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
 }
 
 .clue-list > li {

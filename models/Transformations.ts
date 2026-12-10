@@ -1,3 +1,4 @@
+import {Transformation} from "~/models/Transformation";
 import {NoTransformation} from "~/models/transformations/NoTransformation";
 import {Addition2DigitTransformation} from "~/models/transformations/Addition2DigitTransformation";
 import {Addition3DigitTransformation} from "~/models/transformations/Addition3DigitTransformation";
@@ -68,3 +69,14 @@ export const TRANSFORMATIONS = [
     transformation: new Multiplication2by5Transformation()
   }
   ]
+
+
+/**
+ * Looks up transformations by label. Falls back to NO_TRANSFORMATION when nothing is chosen.
+ */
+export function resolveTransformations(labels: string[]): Transformation[] {
+  const chosen = TRANSFORMATIONS
+    .filter(item => labels.indexOf(item.label) > -1)
+    .map(item => item.transformation);
+  return chosen.length ? chosen : [NO_TRANSFORMATION];
+}

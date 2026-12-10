@@ -1,5 +1,6 @@
 import {Step, STEP_TYPES} from "~/models/Step";
 import {Transformation} from "~/models/Transformation";
+import {StepClue} from "~/helpers/ClueFormat";
 
 export enum PEN_DIRECTION {
   UP = 'up',
@@ -19,8 +20,8 @@ export abstract class PenStep extends Step {
     return this._direction;
   }
 
-  transformText(transform: Transformation): String {
-    return `Marker <b>${this.direction}</b>`
+  transformClue(transformation: Transformation): StepClue {
+    return {kind: 'pen', direction: this.direction, value: null, problem: null};
   }
 
 }

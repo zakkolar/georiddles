@@ -1,5 +1,6 @@
 import {Step, STEP_TYPES} from "~/models/Step";
 import {Transformation} from "~/models/Transformation";
+import {StepClue} from "~/helpers/ClueFormat";
 
 export enum ROTATION {
   LEFT = 'left',
@@ -25,8 +26,8 @@ export abstract class RotateStep extends Step {
     return this._angle;
   }
 
-  transformText(transformation: Transformation): String {
-    return `<b>Turn ${this.direction}</b> by ${transformation.transform(this.angle)}`;
+  transformClue(transformation: Transformation): StepClue {
+    return {kind: 'turn', direction: this.direction, value: this.angle, problem: transformation.generate(this.angle)};
   }
 
 }

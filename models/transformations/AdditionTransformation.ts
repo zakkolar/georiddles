@@ -1,4 +1,4 @@
-import {Transformation} from "~/models/Transformation";
+import {MathProblem, Transformation} from "~/models/Transformation";
 import {addCommas} from "~/helpers/MathHelpers";
 
 export abstract class AdditionTransformation extends Transformation {
@@ -9,7 +9,7 @@ export abstract class AdditionTransformation extends Transformation {
     this.digits = digits;
   }
 
-  transform(number: number): string {
+  generate(number: number): MathProblem {
 
     // Transform the number into a string to check its length
     let numberString = `${number}`;
@@ -44,16 +44,11 @@ export abstract class AdditionTransformation extends Transformation {
 
     const num2 = solution - num1;
 
-    let puzzleString = ``;
-
-    if(solution !== number){
-      const digits = originalNumberLength > 1 ? `${originalNumberLength} digits` : `digit`;
-      puzzleString = `the <b>${numberPosition} ${digits}</b> of`;
-    }
-
-    puzzleString = `${puzzleString} ${addCommas(num1)} + ${addCommas(num2)}`;
-
-    return puzzleString;
+    return {
+      expression: `${addCommas(num1)} + ${addCommas(num2)}`,
+      answer: solution,
+      usedDigits: solution !== number ? {position: numberPosition, count: originalNumberLength} : null,
+    };
   }
 
 }

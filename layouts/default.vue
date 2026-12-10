@@ -22,6 +22,7 @@
   --yellow-tint: #fdf3cf;
   --red: #dd3b28;
   --red-tint: #fbe4e0;
+  --color-answer-key: #a50f15;
 
   --font-display: 'Archivo Black', 'Arial Black', sans-serif;
   --font-body: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
