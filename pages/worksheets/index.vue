@@ -96,8 +96,18 @@
             <polygon points="12,3 21,20 3,20" fill="currentColor"/>
           </svg>
           <h2 id="packet-heading" class="panel__title">Packet</h2>
-          <NuxtLink v-if="worksheet.letters.length" to="/worksheets/print" class="print-link">Print view</NuxtLink>
+          <div class="packet-head-actions">
+            <button class="head-link" type="button" @click="$refs.packetFile.click()">Open</button>
+            <button v-if="worksheet.letters.length" class="head-link" type="button" @click="savePacket">Save</button>
+            <NuxtLink v-if="worksheet.letters.length" to="/worksheets/print" class="head-link">Print view</NuxtLink>
+            <input ref="packetFile" type="file" accept=".json,application/json" hidden @change="openPacket">
+          </div>
         </header>
+
+        <p v-if="fileError" class="packet-file-error" role="alert">
+          {{ fileError }}
+          <button class="packet-file-error__dismiss" type="button" @click="fileError = null">Dismiss</button>
+        </p>
 
         <nav v-if="worksheet.letters.length" class="packet-nav" aria-label="Letters">
           <div class="packet-nav__layout">
@@ -187,6 +197,9 @@ import {
   reconcileLetters,
   regenerateForUnitChange,
   regenerateLetter,
+  packetFromFile,
+  PacketFileError,
+  packetToFile,
   saveWorksheet,
   setAllLocks
 } from "~/helpers/WorksheetState";
@@ -207,6 +220,8 @@ export default {
       loaded: false,
       /** The letter clicked in the Packet panel (see selectedIndex for the default) */
       selectedId: null,
+      /** Why the last packet file couldn't be opened, shown above the letters */
+      fileError: null,
       transformations: TRANSFORMATIONS,
       robots: ROBOTS
     };
@@ -329,6 +344,43 @@ export default {
       const letter = this.worksheet.letters[index];
       this.$set(this.worksheet.letters, index, setAllLocks(letter, lockState(letter) !== 'all'));
     },
+    /** Downloads the current packet as a file that Open can load later */
+    savePacket() {
+      const {name, contents} = packetToFile(this.worksheet);
+      const url = URL.createObjectURL(new Blob([contents], {type: 'application/json'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      this.fileError = null;
+    },
+    /** Replaces the current packet with a saved packet file, after checking it */
+    async openPacket(event) {
+      const input = event.target;
+      const file = input.files[0];
+      input.value = ''; // so choosing the same file again still triggers a change
+      if(!file){
+        return;
+      }
+      if(this.worksheet.letters.length && !window.confirm(`Replace the current packet with ${file.name}?`)){
+        return;
+      }
+      try {
+        // "Show answers" is a print setting, not part of the packet, so keep the current one
+        this.worksheet = {...packetFromFile(await file.text()), showAnswers: this.worksheet.showAnswers};
+        this.selectedId = null;
+        this.fileError = null;
+      }
+      catch(error){
+        if(!(error instanceof PacketFileError)){
+          throw error;
+        }
+        this.fileError = error.message;
+      }
+    },
     regenerate(index) {
       this.$set(this.worksheet.letters, index, regenerateLetter(this.worksheet.letters[index], this.worksheet));
     }
@@ -409,8 +461,15 @@ export default {
   margin-top: 0;
 }
 
-.print-link {
+.packet-head-actions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Outlined white links/buttons in the red Packet header */
+.head-link {
   font-family: var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -419,12 +478,39 @@ export default {
   padding: 0.35rem 0.6rem;
   color: #fff;
   border: 1.5px solid #fff;
+  background: transparent;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.print-link:hover {
+.head-link:hover {
   background: #fff;
   color: var(--red);
+}
+
+.packet-file-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.6rem 1.1rem;
+  font-size: 0.85rem;
+  background: var(--red-tint);
+  border-bottom: var(--rule-thin) solid var(--red);
+}
+
+.packet-file-error__dismiss {
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--red);
+  cursor: pointer;
 }
 
 /* The fixed top of the panel: letter row + toolbar. */

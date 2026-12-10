@@ -1,8 +1,9 @@
 import {SHAPES} from "~/models/Shapes";
 import type {Shape} from "~/models/Shape";
-import {resolveTransformations} from "~/models/Transformations";
+import {resolveTransformations, TRANSFORMATIONS} from "~/models/Transformations";
 import type {StepClue} from "~/helpers/ClueFormat";
-import {DEFAULT_ROBOT_KEY, robotFor} from "~/models/Robots";
+import {DEFAULT_ROBOT_KEY, ROBOTS, robotFor} from "~/models/Robots";
+import {STEP_TYPES} from "~/models/Step";
 
 export type Unit = 'cm' | 'px';
 
@@ -197,19 +198,27 @@ export function footerTokens(phrase: string): FooterToken[] {
 
 const STORAGE_KEY = 'georiddles.worksheet.v1';
 
+/**
+ * Fills in defaults and brings an older saved worksheet up to date. Used for both local storage
+ * and opened packet files.
+ */
+function normalizeWorksheet(raw: any): Worksheet {
+  // Older saves also had a set name, which is no longer used
+  const {setName, ...fields} = raw;
+  const worksheet: Worksheet = {...createWorksheet(), ...fields};
+  // Older saves had a letter-level lock: carry it over as "every step locked"
+  worksheet.letters = worksheet.letters.map(({locked, ...letter}: WorksheetLetter & {locked?: boolean}) =>
+    locked ? setAllLocks(letter, true) : letter);
+  // Rebuild from the phrase so letters always match it, even if storage was edited or truncated
+  worksheet.letters = reconcileLetters(worksheet);
+  return worksheet;
+}
+
 export function loadWorksheet(): Worksheet {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if(saved){
-      // Older saves also had a set name, which is no longer used
-      const {setName, ...fields} = JSON.parse(saved);
-      const worksheet: Worksheet = {...createWorksheet(), ...fields};
-      // Older saves had a letter-level lock: carry it over as "every step locked"
-      worksheet.letters = worksheet.letters.map(({locked, ...letter}: WorksheetLetter & {locked?: boolean}) =>
-        locked ? setAllLocks(letter, true) : letter);
-      // Rebuild from the phrase so letters always match it, even if storage was edited or truncated
-      worksheet.letters = reconcileLetters(worksheet);
-      return worksheet;
+      return normalizeWorksheet(JSON.parse(saved));
     }
   }
   catch(e){
@@ -225,4 +234,136 @@ export function saveWorksheet(worksheet: Worksheet): void {
   catch(e){
     // Storage full or disabled: the editor still works, the print view just won't see changes
   }
+}
+
+// ---------- Packet files (save / open) ----------
+
+const PACKET_FILE_FORMAT = 'georiddles-packet';
+const PACKET_FILE_VERSION = 1;
+
+/** A packet file that can't be opened. The message is shown to the teacher as-is. */
+export class PacketFileError extends Error {}
+
+/** e.g. "The Snow-Bot!" -> "the-snow-bot.georiddles.json" */
+export function packetFileName(phrase: string): string {
+  const slug = phrase.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return `${slug || 'packet'}.georiddles.json`;
+}
+
+/**
+ * The current packet as a downloadable file. "Show answers" is a print setting, not part of the
+ * packet, so it isn't saved.
+ */
+export function packetToFile(worksheet: Worksheet): {name: string; contents: string} {
+  const {showAnswers, ...packet} = worksheet;
+  const file = {format: PACKET_FILE_FORMAT, version: PACKET_FILE_VERSION, savedAt: new Date().toISOString(), packet};
+  return {name: packetFileName(worksheet.phrase), contents: JSON.stringify(file, null, 2)};
+}
+
+/**
+ * Reads a saved packet file. Files may come from someone else, and clue text is shown as HTML,
+ * so every field is checked strictly before anything is used; any problem rejects the whole file.
+ */
+export function packetFromFile(text: string): Worksheet {
+  let file: any;
+  try {
+    file = JSON.parse(text);
+  }
+  catch(e){
+    throw new PacketFileError("This file isn't a GeoRiddles packet.");
+  }
+  if(!isObject(file) || file.format !== PACKET_FILE_FORMAT){
+    throw new PacketFileError("This file isn't a GeoRiddles packet.");
+  }
+  if(file.version !== PACKET_FILE_VERSION){
+    throw new PacketFileError('This packet was saved by a newer version of GeoRiddles.');
+  }
+  if(!isValidPacket(file.packet)){
+    throw new PacketFileError("This packet file is damaged, so it can't be opened.");
+  }
+  return normalizeWorksheet(file.packet);
+}
+
+function isObject(value: any): boolean {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isValidPacket(packet: any): boolean {
+  const transformationLabels = TRANSFORMATIONS.map(item => item.label);
+  return isObject(packet)
+    && typeof packet.phrase === 'string' && packet.phrase.length <= 500
+    && (packet.unit === 'cm' || packet.unit === 'px')
+    && ROBOTS.some(robot => robot.key === packet.robotKey)
+    && Array.isArray(packet.transformationKeys)
+    && packet.transformationKeys.every((key: any) => transformationLabels.includes(key))
+    && (packet.directions === null || (typeof packet.directions === 'string' && packet.directions.length <= 2000))
+    && Array.isArray(packet.letters)
+    && packet.letters.every(isValidLetter);
+}
+
+function isValidLetter(letter: any): boolean {
+  if(!isObject(letter) || typeof letter.char !== 'string' || typeof letter.optional !== 'boolean'){
+    return false;
+  }
+  const shape = shapeFor(letter.char);
+  return !!shape
+    // id is the character plus which copy it is, e.g. "O#2"
+    && typeof letter.id === 'string' && letter.id.startsWith(`${letter.char}#`)
+    && /^[1-9]\d*$/.test(letter.id.slice(letter.char.length + 1))
+    && Array.isArray(letter.clues)
+    && letter.clues.length === shape.steps.length
+    && letter.clues.every((clue: any, index: number) => isValidClue(clue, CLUE_KIND_FOR_STEP[shape.steps[index].type]));
+}
+
+const CLUE_KIND_FOR_STEP: Record<STEP_TYPES, StepClue['kind']> = {
+  [STEP_TYPES.PEN]: 'pen',
+  [STEP_TYPES.MOVE]: 'move',
+  [STEP_TYPES.ROTATE]: 'turn',
+  [STEP_TYPES.REPEAT]: 'repeat',
+};
+
+const DIRECTIONS_FOR_KIND: Record<StepClue['kind'], string[]> = {
+  pen: ['up', 'down'],
+  move: ['forward', 'backward'],
+  turn: ['left', 'right'],
+  repeat: [''],
+};
+
+/** Only a plain sum or product of whole numbers, e.g. "1,032 + 1,062" or "2 × 45" */
+const EXPRESSION_PATTERN = /^\d{1,3}(,\d{3})* [+×] \d{1,3}(,\d{3})*$/;
+
+function isValidClue(clue: any, expectedKind: StepClue['kind'] | null): boolean {
+  if(!isObject(clue) || (expectedKind !== null && clue.kind !== expectedKind)){
+    return false;
+  }
+  const kind: StepClue['kind'] = clue.kind;
+  if(!DIRECTIONS_FOR_KIND[kind] || !DIRECTIONS_FOR_KIND[kind].includes(clue.direction)){
+    return false;
+  }
+  if(clue.locked !== undefined && typeof clue.locked !== 'boolean'){
+    return false;
+  }
+  if(kind === 'pen'){
+    return clue.value === null && clue.problem === null;
+  }
+  if(!Number.isFinite(clue.value) || !isValidProblem(clue.problem)){
+    return false;
+  }
+  if(kind === 'repeat'){
+    return Array.isArray(clue.children) && clue.children.every((child: any) => isValidClue(child, null));
+  }
+  return clue.children === undefined;
+}
+
+function isValidProblem(problem: any): boolean {
+  if(!isObject(problem) || !Number.isSafeInteger(problem.answer) || problem.answer < 0){
+    return false;
+  }
+  if(problem.expression !== null && (typeof problem.expression !== 'string' || !EXPRESSION_PATTERN.test(problem.expression))){
+    return false;
+  }
+  const used = problem.usedDigits;
+  return used === null || (isObject(used)
+    && (used.position === 'first' || used.position === 'last')
+    && Number.isInteger(used.count) && used.count >= 1 && used.count <= `${problem.answer}`.length);
 }
