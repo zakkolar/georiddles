@@ -42,7 +42,7 @@
           <div class="field-shell">
             <label for="phrase-input" class="field-label">Mystery phrase</label>
             <input id="phrase-input" v-model="worksheet.phrase" class="text-input" type="text"
-                   placeholder="The Snow-Bot!" autocomplete="off" @input="onPhraseChange">
+                   placeholder="Coding is cool" autocomplete="off" @input="onPhraseChange">
           </div>
           <div class="field-row">
             <div class="field-shell">
