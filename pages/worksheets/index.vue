@@ -409,8 +409,12 @@ export default {
     border-top: none;
   }
 
-  .controls > .panel + .panel {
+  /* Both column dividers belong to the Math panel, which always stretches to the full row
+     height. The Packet panel can be shorter (its height is capped to fit the window), so a
+     border on it would stop partway down. */
+  .panel--math {
     border-left: var(--rule) solid var(--ink);
+    border-right: var(--rule) solid var(--ink);
   }
 }
 
